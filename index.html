@@ -256,6 +256,10 @@ textarea{min-height:96px;resize:vertical}
 .opt[aria-pressed="true"]{background:var(--red-soft);box-shadow:inset 0 0 0 2px var(--red);color:#fff}
 .err{color:#ff9a9a;font-size:.85rem;min-height:1.2em;margin-top:6px}
 .note{font-size:.78rem;color:var(--muted);margin-top:10px;text-align:center}
+.skip{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:12px;padding:10px 14px;border-radius:12px;background:rgba(31,174,86,.1);box-shadow:inset 0 0 0 1.5px rgba(31,174,86,.45);color:#cfe9d8;font-size:.9rem;text-align:left;transition:.2s}
+.skip:hover{background:rgba(31,174,86,.18)}
+.skip svg{width:20px;height:20px;color:#25c463;flex:none}
+.skip b{color:#fff}
 
 /* troca */
 .tr-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(24px,4vw,56px);align-items:start;margin-top:34px}
@@ -785,6 +789,7 @@ img.mini{width:66px;height:auto;flex:none;aspect-ratio:560/660;object-fit:contai
   <form class="sheet" id="leadForm" method="dialog" novalidate>
     <div class="sh-top"><h2 id="leadT" style="font-size:1.4rem">Quase lá!</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
     <p style="color:var(--muted)">Responde rapidinho e a gente já te atende no WhatsApp com tudo certo.</p>
+    <button type="button" class="skip" id="lSkip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12S18.6 0 12 0m0 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4C2.7 15.6 2.2 13.8 2.2 12 2.2 6.6 6.6 2.2 12 2.2S21.8 6.6 21.8 12 17.4 21.8 12 21.8"/></svg><span>Prefere não preencher? <b>Ir direto pro WhatsApp →</b></span></button>
     <div class="sum" id="leadSum"></div>
     <div class="field"><label for="lName">Seu nome *</label><input type="text" id="lName" autocomplete="given-name" placeholder="Como podemos te chamar?" required></div>
     <div class="field" id="lAssuntoF"><span class="fl" id="lAssuntoL">O que você procura?</span><div class="opts" data-group="assunto" role="group" aria-labelledby="lAssuntoL"></div></div>
@@ -1166,15 +1171,23 @@ function openLead(ctx){
   setOpts('assunto',assunto); setOpts('pag',null); setOpts('troca',null); setOpts('receber',null);
   lead.showModal(); setTimeout(()=>$('#lName').focus(),60);
 }
-$('#leadForm').addEventListener('submit',e=>{
-  e.preventDefault(); const nome=$('#lName').value.trim(), c=L.ctx;
-  if(!nome){$('#lErr').textContent='Coloca seu nome pra gente te atender.';$('#lName').focus();return}
-  if(c.tipo==='geral'&&!L.assunto){$('#lErr').textContent='Escolhe o que você procura.';return}
+/* mensagem com o contexto (o que a pessoa estava vendo) */
+function ctxLines(c){
   const ln=['Olá, Vila Cell! Vim pelo site.',''];
   if(c.tipo==='produto'){ln.push(`*Quero este:* ${c.p.nome} (${condShort(c.p.cond)})`,`*Cor:* ${c.cor[0]}`,`*Armazenamento:* ${c.arm[0]}`,`*Preço no site:* ${brl(c.arm[1])} à vista ou ${parcTxt(c.arm[1])}`)}
   if(c.tipo==='troca'){ln.push(c.t.modo==='venda'?`*Quero vender meu aparelho:* ${c.t.modelo}`:`*Quero avaliar meu aparelho:* ${c.t.modelo}`,`*Estado:* ${c.t.estado}`,`*Estimativa do site:* ${c.t.faixa}`);if(c.t.modo==='troca')ln.push(`*Quero trocar por:* ${c.t.alvo}`)}
   if(c.tipo==='assist'){ln.push(`*Orçamento de assistência*`,`*Aparelho:* ${c.modelo}`,`*Problema:* ${c.prob}`)}
-  if(c.tipo==='geral') ln.push(`*Assunto:* ${L.assunto}`);
+  if(c.tipo==='geral'&&L.assunto) ln.push(`*Assunto:* ${L.assunto}`);
+  if(ln.length===2) ln.pop();
+  return ln;
+}
+/* atalho: ir direto pro WhatsApp sem preencher */
+$('#lSkip').addEventListener('click',()=>{const ln=ctxLines(L.ctx);if(L.ctx.tipo==='geral'&&!L.assunto)ln.push('Gostaria de mais informações.');openWA(ln.join('\n'));lead.close()});
+$('#leadForm').addEventListener('submit',e=>{
+  e.preventDefault(); const nome=$('#lName').value.trim(), c=L.ctx;
+  if(!nome){$('#lErr').textContent='Coloca seu nome pra gente te atender.';$('#lName').focus();return}
+  if(c.tipo==='geral'&&!L.assunto){$('#lErr').textContent='Escolhe o que você procura.';return}
+  const ln=ctxLines(c);
   ln.push('',`*Nome:* ${nome}`);
   if(!$('#lPagF').classList.contains('hidden')) ln.push(`*Pagamento:* ${L.pag||'Ainda não sei'}`);
   if(c.tipo==='produto'){ln.push(`*Aparelho na troca:* ${L.troca||'Não informado'}`+(L.troca==='Sim'&&$('#lTrocaModel').value.trim()?` (${$('#lTrocaModel').value.trim()})`:''));ln.push(`*Receber:* ${L.receber||'Ainda não sei'}`)}
@@ -1219,6 +1232,7 @@ qb.addEventListener('click',e=>{
   if(e.target.closest('#qzTGo')){A.trM=$('#qzTM').value.trim();if(!A.trM){$('#qzTErr').textContent='Conta qual é o modelo do seu aparelho.';$('#qzTM').focus();return}step++;renderStep(1);return}
   const v3=e.target.closest('[data-rec3d]'); if(v3){const p=byId(v3.dataset.rec3d);quiz.close();openViewer(p,0,0);return}
   if(e.target.closest('#qzSend')) sendQuiz();
+  if(e.target.closest('#qzSkip')) sendQuiz(true);
 });
 qb.addEventListener('input',e=>{if(e.target.id==='qzTM')A.trM=e.target.value});
 $('#qzBack').onclick=()=>{if(step>0){step--;renderStep(-1)}};
@@ -1237,7 +1251,7 @@ function recommend(){
     if(A.tam==='grande'){ if(big>=6.7){s+=4;r.push(p.telaAberta?`abre numa tela de ${pol(p.telaAberta)}`:`tem tela grande de ${pol(p.tela)}`)} else s-=2 }
     if(A.uso&&p.tags.includes(A.uso)){s+=4;r.push(WHY[A.uso])}
     if(A.uso==='desempenho') s+=(p.ano-2019)*.5;
-    if(A.uso==='basico') s+=Math.max(0,(4000-price)/1500);
+    if(A.uso==='basico') s+=Math.max(0,(4000-price)/1500)-Math.max(0,(price-7000)/1500);
     let nota='';
     if(A.tam==='grande'&&big<6.7) nota=`A tela dele é de ${pol(p.tela)}. Se tela grande for prioridade, olha as alternativas.`;
     if(A.tam==='compacto'&&p.tela>6.1) nota=`A tela dele é de ${pol(p.tela)}, maior que um compacto.`;
@@ -1254,14 +1268,15 @@ function renderResult(cls){
    <div class="field"><label for="qzMore">Algo mais que devemos saber? (opcional)</label><textarea id="qzMore" placeholder="Cor preferida, dúvida sobre parcelamento...">${esc(A.mais||'')}</textarea></div>
    <p class="err" id="qzErr" role="alert"></p>
    <button type="button" class="btn btn-wa btn-block" id="qzSend" style="margin-top:6px">Falar com a loja no WhatsApp</button>
+   <button type="button" class="skip" id="qzSkip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.6 6L0 24l6.2-1.6c1.8 1 3.8 1.5 5.8 1.5 6.6 0 12-5.4 12-12S18.6 0 12 0m0 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4C2.7 15.6 2.2 13.8 2.2 12 2.2 6.6 6.6 2.2 12 2.2S21.8 6.6 21.8 12 17.4 21.8 12 21.8"/></svg><span>Prefere não preencher? <b>Ir direto pro WhatsApp →</b></span></button>
    <p class="note">A mensagem já vai organizada com suas respostas.</p></div>`;
   qb.scrollTop=0; hydrate(qb);
 }
-function sendQuiz(){
+function sendQuiz(skip){
   const nome=$('#qzName').value.trim(); A.nome=nome; A.mais=$('#qzMore').value.trim();
-  if(!nome){$('#qzErr').textContent='Coloca seu nome pra gente te atender.';$('#qzName').focus();return}
+  if(!nome&&!skip){$('#qzErr').textContent='Coloca seu nome pra gente te atender.';$('#qzName').focus();return}
   const rec=x=>`${x.p.nome} ${x.p.arm[0][0]} (${condShort(x.p.cond)}) - ${brl(x.price)}`;
-  const ln=['Olá, Vila Cell! Fiz o tira-dúvidas no site.','',`*Nome:* ${nome}`,`*Novo ou seminovo:* ${label('cond',A.cond)}`,`*Quanto quer investir:* ${label('orc',A.orc)}`,`*Tamanho de tela:* ${label('tam',A.tam)}`,`*O que mais importa:* ${label('uso',A.uso)}`,
+  const ln=['Olá, Vila Cell! Fiz o tira-dúvidas no site.','',...(nome?[`*Nome:* ${nome}`]:[]),`*Novo ou seminovo:* ${label('cond',A.cond)}`,`*Quanto quer investir:* ${label('orc',A.orc)}`,`*Tamanho de tela:* ${label('tam',A.tam)}`,`*O que mais importa:* ${label('uso',A.uso)}`,
     `*Aparelho na troca:* ${A.troca==='sim'?`Sim - ${A.trM}${A.trE?' ('+A.trE+')':''}`:'Não'}`,'',`*Recomendação do site:* ${rec(REC[0])}`];
   if(REC.length>1) ln.push(`*Alternativas:* ${REC.slice(1).map(rec).join('; ')}`);
   if(A.mais) ln.push('',`*Observações:* ${A.mais}`);
